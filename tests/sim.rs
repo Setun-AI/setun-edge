@@ -183,3 +183,32 @@ fn only_the_first_hop_forwards() {
     assert_eq!(sim.datagrams_sent, n + n * 3);
     assert!(n > k);
 }
+
+/// A lost ack must not leave the origin retrying until its deadline: the
+/// next retry chunk makes the receiver acknowledge again.
+#[test]
+fn lost_ack_is_sent_again_on_the_next_retry() {
+    use setun_edge::cast::{Caster, Config, Event, Redundancy};
+    let (keys, peers) = setun_edge::sim::keys_and_peers(2);
+    let mut a = Caster::new(keys[0].clone(), peers.clone(), Config::default());
+    let mut b = Caster::new(keys[1].clone(), peers, Config::default());
+    let mut sent = Vec::new();
+    let id = a.unicast(0, 1, &[7u8; 5000], Redundancy::NONE, 1_000, &mut |_, d| sent.push(d.to_vec()));
+    let mut acks = Vec::new();
+    let delivered = sent
+        .iter()
+        .filter_map(|d| b.on_datagram(1, d, &mut |_, ack| acks.push(ack.to_vec())))
+        .count();
+    assert_eq!((delivered, acks.len()), (1, 1));
+    // The ack is dropped. The origin times out and sends more chunks.
+    let mut retry = Vec::new();
+    a.poll(2_000, &mut |_, d| retry.push(d.to_vec()));
+    assert!(!retry.is_empty());
+    let mut again = Vec::new();
+    for d in &retry {
+        assert!(b.on_datagram(2_001, d, &mut |_, ack| again.push(ack.to_vec())).is_none());
+    }
+    assert!(!again.is_empty());
+    assert_eq!(a.on_datagram(2_002, &again[0], &mut |_, _| {}), Some(Event::Acked { msg_id: id, by: 1 }));
+    assert!(!a.is_pending(&id));
+}

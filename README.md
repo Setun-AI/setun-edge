@@ -27,12 +27,37 @@ Two ways to send:
 | `src/links.rs` | Delay, loss and jitter model; city coordinates |
 | `src/sim.rs` | Virtual-time network with faulty relays, for tests |
 | `src/bin/edge-testnet.rs` | Six nodes over real UDP on loopback |
+| `src/bin/setun-edged.rs` | The node daemon Setun talks to |
 | `results/` | Output of testnet runs |
+
+## The daemon
+
+`setun-edged` is one node: it owns the UDP socket and gives a local program a
+socket API to send to one peer, broadcast to the group, and receive.
+
+```sh
+setun-edged --dir DIR --udp HOST:PORT
+```
+
+- `DIR/.setun/node.key`: the node's ed25519 seed in hex (Setun's node key).
+- `DIR/.setun/edge-peers.json`: every node of the group, this one included,
+  as `{"peers":[{"name","pubkey","udp","weight"}]}`. All nodes hold the same
+  list.
+- The daemon writes `DIR/.setun/edge.api` (mode 0600): the loopback address of
+  the API and a token a client must present.
+
+Setun uses it for remote frames: `setun worker --edge`, and peers added with
+`--addr edge`. The API frames are described at the top of
+`src/bin/setun-edged.rs`.
+
+`--delay-ms`, `--jitter-ms` and `--loss` hold or drop outgoing datagrams, to
+model a long or lossy link on one machine. `--rto-ms` and `--deadline-ms` set
+the unicast retry interval and when a unicast is given up.
 
 ## Run
 
 ```sh
-cargo test                                   # 10 tests, about a second
+cargo test                                   # 13 tests, a few seconds
 cargo run --release --bin edge-testnet       # about two minutes
 cargo run --release --bin edge-testnet -- --quick --seed 7
 ```
@@ -41,7 +66,6 @@ The testnet busy-polls on six threads, so it wants six idle cores.
 
 ## Not built yet
 
-- The `setun-edged` daemon and its local socket API for Setun (plan task B5).
 - Encryption (B6). Datagrams are signed but sent in the clear.
 - Relay path selection (B7) and measurement on real links (B8).
 - Rate limiting: a forged datagram costs the receiver one signature check.

@@ -205,6 +205,11 @@ impl Caster {
         self.tx.len()
     }
 
+    /// True until the unicast is acknowledged or its deadline passes.
+    pub fn is_pending(&self, msg_id: &MsgId) -> bool {
+        self.tx.contains_key(msg_id)
+    }
+
     fn next_meta(&mut self, kind: Kind, now_ns: u64, len: usize) -> Meta {
         assert!(
             len > 0 && len <= MAX_MSG,
@@ -479,6 +484,13 @@ impl Caster {
             }
         }
         if rx.done {
+            // A further chunk of a finished unicast means the origin has not
+            // seen our ack: it was lost, so send it again.
+            if p.meta.kind == Kind::Unicast {
+                let mut ack = Vec::with_capacity(wire::FIXED);
+                wire::write_ack(&mut ack, &self.sk, &p.meta.msg_id);
+                emit(origin, &ack);
+            }
             return None;
         }
 
