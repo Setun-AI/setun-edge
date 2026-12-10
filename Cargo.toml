@@ -2,6 +2,7 @@
 name = "setun-edge"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Erasure-coded UDP message passing for Setun frames"
 publish = false
 

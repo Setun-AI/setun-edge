@@ -69,3 +69,7 @@ The testnet busy-polls on six threads, so it wants six idle cores.
 - Encryption (B6). Datagrams are signed but sent in the clear.
 - Relay path selection (B7) and measurement on real links (B8).
 - Rate limiting: a forged datagram costs the receiver one signature check.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
